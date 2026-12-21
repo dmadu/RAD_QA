@@ -1,24 +1,23 @@
-/**
- * The single module that reads import.meta.env.VITE_* values.
- * Every other module must import `config` from here.
- * No secrets belong here: all values are embedded in the browser bundle.
- */
+const env = import.meta.env;
+
+export interface EntraConfig {
+  clientId: string;
+  tenantId: string;
+  apiScope: string;
+  redirectUri: string;
+}
 
 export interface AppConfig {
-  /** Base URL for backend API calls, e.g. '/api'. */
-  readonly apiBaseUrl: string;
+  apiBaseUrl: string;
+  entra: EntraConfig;
 }
 
-export const DEFAULT_API_BASE_URL = '/api';
-
-function readString(value: string | undefined, fallback: string): string {
-  if (typeof value !== 'string') {
-    return fallback;
-  }
-  const trimmed = value.trim();
-  return trimmed === '' ? fallback : trimmed;
-}
-
-export const config: AppConfig = Object.freeze({
-  apiBaseUrl: readString(import.meta.env.VITE_API_BASE_URL, DEFAULT_API_BASE_URL),
-});
+export const config: AppConfig = {
+  apiBaseUrl: env.VITE_API_BASE_URL || '/api',
+  entra: {
+    clientId: env.VITE_ENTRA_CLIENT_ID ?? '',
+    tenantId: env.VITE_ENTRA_TENANT_ID ?? '',
+    apiScope: env.VITE_ENTRA_API_SCOPE ?? '',
+    redirectUri: env.VITE_ENTRA_REDIRECT_URI || window.location.origin,
+  },
+};
