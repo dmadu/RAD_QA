@@ -1,0 +1,29 @@
+# Dependencies and build output are produced inside the image
+node_modules
+dist
+
+# Secrets / local environment files must never enter the build context
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Test output and coverage
+coverage
+.nyc_output
+test-results
+junit*.xml
+*.lcov
+
+# Logs, editor and VCS noise
+npm-debug.log*
+*.log
+.git
+.gitignore
+.vscode
+.idea
+.DS_Store
+
+# Docker files themselves are not needed inside the image
+Dockerfile
+.dockerignore

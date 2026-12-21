@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "session": false,
+    "grunt": false,
+    "views": false,
+    "sockets": false,
+    "pubsub": false,
+    "csrf": false
+  }
+}

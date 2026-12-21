@@ -1,0 +1,31 @@
+# Dependencies and build output are produced inside the image
+node_modules
+dist
+
+# Local environment files must never enter the build context
+# (VITE_* values are passed as build args instead)
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Test output and coverage
+coverage
+test-results
+playwright-report
+blob-report
+.vitest
+*.lcov
+
+# Logs, editor and VCS noise
+npm-debug.log*
+*.log
+.git
+.gitignore
+.vscode
+.idea
+.DS_Store
+
+# Docker files themselves are not needed in the build stage
+Dockerfile
+.dockerignore
