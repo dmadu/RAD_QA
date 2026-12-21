@@ -1,21 +1,21 @@
-/**
- * Mocha root hooks: lift Sails once before all tests, lower it after.
- * No database yet; a later task adds the test datastore here.
- */
-import sails from 'sails';
-import rc from 'sails/accessible/rc';
+import sailsApp = require('sails');
 
-export const TEST_PORT = 1338;
-
+// Lifts Sails once for the whole suite against the test PostgreSQL database
+// (DATABASE_URL via config/custom.js) with migrate 'drop'.
 before(function (done) {
-  this.timeout(30000);
-  sails.lift({ ...rc('sails'), port: TEST_PORT, log: { level: 'warn' } }, (err) => {
-    done(err ?? undefined);
-  });
+  this.timeout(60000);
+  sailsApp.lift(
+    {
+      port: 0,
+      log: { level: 'warn' },
+      hooks: { grunt: false },
+      models: { migrate: 'drop' },
+    },
+    (err) => done(err ?? undefined),
+  );
 });
 
 after(function (done) {
-  sails.lower((err) => {
-    done(err ?? undefined);
-  });
+  this.timeout(30000);
+  sailsApp.lower((err) => done(err ?? undefined));
 });

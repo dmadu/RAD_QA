@@ -1,74 +1,108 @@
-/* Minimal ambient types for Sails.js (no maintained types exist). */
+import type { RequestListener } from 'node:http';
+import type { UserRole } from '../api/lib/roles';
 
-declare namespace Sails {
-  type Callback = (err?: Error | null) => void;
+declare global {
+  interface CustomConfig {
+    nodeEnv: string;
+    isTest: boolean;
+    databaseUrl: string;
+    [key: string]: unknown;
+  }
 
-  interface Log {
+  /** Waterline create() result: await it, or call fetch() for the record. */
+  interface WaterlineFetchable<R> extends PromiseLike<void> {
+    fetch(): PromiseLike<R>;
+  }
+
+  interface WaterlineUpdate<R> {
+    set(values: Partial<R>): PromiseLike<R | undefined>;
+  }
+
+  /** Minimal Waterline model interface used by this app. */
+  interface WaterlineModel<R> {
+    identity: string;
+    tableName: string;
+    create(values: Partial<R>): WaterlineFetchable<R>;
+    find(criteria?: Partial<R>): PromiseLike<R[]>;
+    findOne(criteria: Partial<R>): PromiseLike<R | undefined>;
+    updateOne(criteria: Partial<R>): WaterlineUpdate<R>;
+    destroy(criteria: Partial<R>): PromiseLike<void>;
+  }
+
+  interface UserRecord {
+    id: string;
+    name: string;
+    email: string;
+    role: UserRole;
+    conversation_id: string | null;
+  }
+
+  interface AuditFields {
+    created_by: string | null;
+    created_date: Date | string | null;
+    updated_by: string | null;
+    updated_date: Date | string | null;
+  }
+
+  interface NewsSourceRecord extends AuditFields {
+    id: number;
+    rss_feed: string;
+  }
+
+  interface NewsRecord {
+    id: number;
+    title: string;
+    description: string;
+    published_date: Date | string;
+    created_date: Date | string | null;
+  }
+
+  interface ToolsRecord extends AuditFields {
+    id: number;
+    name: string;
+    icon: string;
+    link: string;
+  }
+
+  interface KnowledgeBaseRecord extends AuditFields {
+    id: number;
+    name: string;
+    is_chat: boolean;
+    rss_feed: string | null;
+  }
+
+  interface SailsModels {
+    user: WaterlineModel<UserRecord>;
+    newssource: WaterlineModel<NewsSourceRecord>;
+    news: WaterlineModel<NewsRecord>;
+    tools: WaterlineModel<ToolsRecord>;
+    knowledgebase: WaterlineModel<KnowledgeBaseRecord>;
+  }
+
+  interface SailsLog {
     error(...args: unknown[]): void;
     warn(...args: unknown[]): void;
     info(...args: unknown[]): void;
     debug(...args: unknown[]): void;
     verbose(...args: unknown[]): void;
-    silly(...args: unknown[]): void;
   }
 
-  interface CustomConfig {
-    port: number;
-    databaseUrl: string;
+  interface SailsApp {
+    config: { custom: CustomConfig; [key: string]: unknown };
+    log: SailsLog;
+    models: SailsModels;
+    hooks: { http: { app: RequestListener }; [key: string]: unknown };
+    lift(config: Record<string, unknown>, cb: (err?: Error | null) => void): void;
+    lower(cb: (err?: Error | null) => void): void;
   }
 
-  interface Config {
-    custom: CustomConfig;
-    port: number;
-    [key: string]: unknown;
-  }
-
-  interface App {
-    config: Config;
-    log: Log;
-    lift(config: Record<string, unknown>, cb?: Callback): void;
-    lower(cb?: Callback): void;
-  }
-
-  interface Input {
-    type?: 'string' | 'number' | 'boolean' | 'json' | 'ref';
-    description?: string;
-    required?: boolean;
-    allowNull?: boolean;
-    isIn?: readonly string[];
-    isURL?: boolean;
-    maxLength?: number;
-  }
-
-  interface Exit {
-    description?: string;
-    responseType?: string;
-    statusCode?: number;
-    outputType?: string;
-  }
-
-  type ExitFn = (output?: unknown) => unknown;
-
-  interface ActionDefinition<
-    I extends Record<string, unknown> = Record<string, never>,
-    E extends string = 'success',
-  > {
-    friendlyName: string;
-    description?: string;
-    inputs: { [K in keyof I]: Input };
-    exits: Record<E, Exit>;
-    fn(inputs: I, exits: Record<E | 'error', ExitFn>): unknown;
-  }
+  // eslint-disable-next-line no-var
+  var sails: SailsApp;
 }
-
-declare const sails: Sails.App;
 
 declare module 'sails' {
-  const app: Sails.App;
-  export = app;
+  const sailsApp: SailsApp;
+  export = sailsApp;
 }
 
-declare module 'sails/accessible/rc' {
-  function rc(name: string): Record<string, unknown>;
-  export = rc;
-}
+export {};

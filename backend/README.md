@@ -1,44 +1,35 @@
 # RAD backend
 
-Stateless Sails.js 1.5 JSON API in strict TypeScript. Node 20.
-
-## Setup
-
-1. Install Node 20.
-2. Run `npm install` in `backend/`.
-3. Optional env vars: `PORT` (default 1337) and `DATABASE_URL` (placeholder for now).
-4. Run `npm run build`, then `npm start`.
-5. Check `curl localhost:1337/api/health`. It returns `{"status":"ok"}`.
+Stateless Sails.js 1.5 TypeScript JSON API. Built with tsc to dist/ and started with node dist/app.js.
 
 ## Scripts
 
-- `npm run build` - cleans `dist/`, compiles TS and config JS with `tsc`, copies `.sailsrc` into `dist/`.
-- `npm start` - runs `node dist/app.js`. Sails lifts from `dist/`.
-- `npm run lint` - ESLint with typescript-eslint and Prettier compatibility.
-- `npm run type-check` - `tsc --noEmit`, including `config/*.js` via checkJs.
-- `npm test` - mocha with ts-node. Lifts Sails on port 1338.
-- `npm run format` - Prettier.
+- npm run build: compile to dist/ and copy assets
+- npm start: run dist/app.js
+- npm run lint / npm run typecheck (includes checkJs on config/)
+- npm test: mocha suite (needs PostgreSQL)
 
-## Layout
+## Environment
 
-- `app.ts` - entry point.
-- `api/controllers`, `api/models`, `api/policies`, `api/helpers`, `api/responses`, `api/hooks`, `api/lib` - Sails MVC folders.
-- `config/` - plain CommonJS config, type-checked.
-- `types/` - minimal Sails type declarations.
-- `test/` - mocha tests; `lifecycle.test.ts` holds root hooks.
+All config is read from env in config/custom.js only.
 
-## Configuration
+| Variable | Purpose |
+| --- | --- |
+| NODE_ENV | development, production or test. test sets migrate 'drop'. |
+| DATABASE_URL | PostgreSQL 16 connection URL (postgres://user:password@host:5432/db). Never commit or log it. |
 
-Only `config/custom.js` reads `process.env`. Everything else uses `sails.config.custom`. Never log secrets or env values.
+## Database
 
-The API is stateless. `.sailsrc` disables the session, grunt, views, sockets, pubsub and csrf hooks.
+- Waterline with sails-postgresql 5.x, default datastore.
+- db/schema.sql is the authoritative, idempotent DDL. Update it with every model change.
+- Outside tests, models use migrate 'safe'; Sails never alters tables.
+- Apply the schema manually: psql "$DATABASE_URL" -f db/schema.sql (safe to rerun).
+- Tests lift Sails with migrate 'drop'. Point DATABASE_URL at a disposable test database.
 
-## actions2 convention
+## Assigning SUPER_ADMIN
 
-- One action per file at `api/controllers/<resource>/<verb>.ts`.
-- File names are kebab-case.
-- Each action declares `friendlyName`, `description`, explicit `inputs`, `exits` and `fn`.
-- Export the definition with `export =` so the compiled module exports it directly.
-- Keep actions thin: validate inputs, call models or helpers, return an exit.
-- Declare every route in `config/routes.js` as `'VERB /api/...': '<resource>/<verb>'`.
-- No `any`. Strict TypeScript everywhere.
+There is no role UI or endpoint. Users get RAD_USER on first sign-in. Promote one manually:
+
+    UPDATE "user" SET role = 'SUPER_ADMIN' WHERE id = '<entra-object-id>';
+
+Demote with role = 'RAD_USER'. The "user" table name must be quoted.
