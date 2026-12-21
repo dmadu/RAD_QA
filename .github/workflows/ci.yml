@@ -1,0 +1,286 @@
+# RAD - Continuous Integration
+#
+# Runs on every push and pull request.
+#
+#   backend  -> npm ci, lint, type-check, test (mocha against a postgres:16-alpine
+#               service container), build
+#   frontend -> npm ci, lint, type-check, vitest (run mode), build
+#   docker   -> builds backend/Dockerfile and frontend/Dockerfile with the same
+#               build contexts as docker-compose.yml (build only, never pushed)
+#   a11y     -> runs only after backend, frontend and docker all succeed.
+#               Placeholder for the Playwright + @axe-core/playwright WCAG 2.2 AA
+#               audit and the blueprint/route tests added by later stories.
+#
+# Every step must pass: there is no continue-on-error and no `|| true`.
+# All env values below are NON-SECRET dummy values used only for CI.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  backend:
+    name: Backend (lint, type-check, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rad
+          POSTGRES_PASSWORD: rad_ci_password
+          POSTGRES_DB: rad_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rad -d rad_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      CI: 'true'
+      # Non-secret dummy auth/integration values so config/custom.js loads in tests.
+      ENTRA_TENANT_ID: 00000000-0000-0000-0000-000000000000
+      ENTRA_API_CLIENT_ID: 11111111-1111-1111-1111-111111111111
+      ENTRA_CLIENT_ID: 11111111-1111-1111-1111-111111111111
+      ENTRA_CLIENT_SECRET: ci-dummy-not-a-secret
+      ENTRA_AUDIENCE: api://11111111-1111-1111-1111-111111111111
+      DIRECT_LINE_SECRET: ci-dummy-not-a-secret
+      GRAPH_SCOPES: https://graph.microsoft.com/User.Read
+      NEWS_CRON_ENABLED: 'false'
+      NEWS_CRON_SCHEDULE: '0 3 * * *'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Resolve npm script names (fail if any is missing)
+        id: scripts
+        run: |
+          node -e '
+            const s = require("./package.json").scripts || {};
+            const want = {
+              lint: ["lint"],
+              typecheck: ["typecheck", "type-check", "tsc", "check-types"],
+              test: ["test"],
+              build: ["build"],
+            };
+            const fs = require("fs");
+            let missing = [];
+            for (const [key, names] of Object.entries(want)) {
+              const found = names.find((n) => s[n]);
+              if (!found) { missing.push(key + " (tried: " + names.join(", ") + ")"); continue; }
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, key + "=" + found + "\n");
+              console.log(key + " -> npm run " + found + "  [" + s[found] + "]");
+            }
+            if (missing.length) {
+              console.error("::error::backend/package.json is missing required scripts: " + missing.join("; "));
+              process.exit(1);
+            }
+          '
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Lint
+        run: npm run ${{ steps.scripts.outputs.lint }}
+
+      - name: Type-check
+        run: npm run ${{ steps.scripts.outputs.typecheck }}
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in $(seq 1 30); do
+            if (echo > /dev/tcp/localhost/5432) >/dev/null 2>&1; then
+              echo "PostgreSQL is accepting connections"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::PostgreSQL did not become reachable on localhost:5432"
+          exit 1
+
+      - name: Test (mocha against PostgreSQL 16)
+        env:
+          NODE_ENV: test
+          # Connection settings for the test harness (test/support/sails-app.ts,
+          # config/datastores.js, config/custom.js). Several common names are set
+          # so the harness resolves the CI service regardless of the variant read.
+          DATABASE_URL: postgres://rad:rad_ci_password@localhost:5432/rad_test
+          TEST_DATABASE_URL: postgres://rad:rad_ci_password@localhost:5432/rad_test
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: '5432'
+          POSTGRES_USER: rad
+          POSTGRES_PASSWORD: rad_ci_password
+          POSTGRES_DB: rad_test
+          DB_HOST: localhost
+          DB_PORT: '5432'
+          DB_USER: rad
+          DB_PASSWORD: rad_ci_password
+          DB_NAME: rad_test
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGUSER: rad
+          PGPASSWORD: rad_ci_password
+          PGDATABASE: rad_test
+        run: npm run ${{ steps.scripts.outputs.test }}
+
+      - name: Build
+        run: npm run ${{ steps.scripts.outputs.build }}
+
+  frontend:
+    name: Frontend (lint, type-check, vitest, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+
+    env:
+      CI: 'true'
+      # Non-secret dummy values for import.meta.env.VITE_* (src/config.ts).
+      VITE_ENTRA_TENANT_ID: 00000000-0000-0000-0000-000000000000
+      VITE_ENTRA_CLIENT_ID: 22222222-2222-2222-2222-222222222222
+      VITE_ENTRA_AUTHORITY: https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000
+      VITE_ENTRA_REDIRECT_URI: http://localhost:8080
+      VITE_REDIRECT_URI: http://localhost:8080
+      VITE_API_SCOPE: api://11111111-1111-1111-1111-111111111111/access_as_user
+      VITE_ENTRA_API_SCOPE: api://11111111-1111-1111-1111-111111111111/access_as_user
+      VITE_API_BASE_URL: /api
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Resolve npm script names (fail if any is missing)
+        id: scripts
+        run: |
+          node -e '
+            const s = require("./package.json").scripts || {};
+            const want = {
+              lint: ["lint"],
+              typecheck: ["typecheck", "type-check", "tsc", "check-types"],
+              build: ["build"],
+            };
+            const fs = require("fs");
+            let missing = [];
+            for (const [key, names] of Object.entries(want)) {
+              const found = names.find((n) => s[n]);
+              if (!found) { missing.push(key + " (tried: " + names.join(", ") + ")"); continue; }
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, key + "=" + found + "\n");
+              console.log(key + " -> npm run " + found + "  [" + s[found] + "]");
+            }
+            if (missing.length) {
+              console.error("::error::frontend/package.json is missing required scripts: " + missing.join("; "));
+              process.exit(1);
+            }
+          '
+
+      - name: Install dependencies (npm ci)
+        run: npm ci
+
+      - name: Lint
+        run: npm run ${{ steps.scripts.outputs.lint }}
+
+      - name: Type-check
+        run: npm run ${{ steps.scripts.outputs.typecheck }}
+
+      - name: Unit tests (vitest run mode)
+        run: npx --no-install vitest run
+
+      - name: Build
+        run: npm run ${{ steps.scripts.outputs.build }}
+
+  docker:
+    name: Docker images (build only, no push)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build backend image
+        # Same build context as docker-compose.yml (./backend).
+        run: docker build --file backend/Dockerfile --tag rad-backend:ci backend
+
+      - name: Build frontend image
+        # Same build context as docker-compose.yml (./frontend).
+        # Non-secret dummy VITE_* build args (ignored if the Dockerfile does not declare them).
+        run: |
+          docker build \
+            --file frontend/Dockerfile \
+            --tag rad-frontend:ci \
+            --build-arg VITE_ENTRA_TENANT_ID=00000000-0000-0000-0000-000000000000 \
+            --build-arg VITE_ENTRA_CLIENT_ID=22222222-2222-2222-2222-222222222222 \
+            --build-arg VITE_ENTRA_AUTHORITY=https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000 \
+            --build-arg VITE_ENTRA_REDIRECT_URI=http://localhost:8080 \
+            --build-arg VITE_REDIRECT_URI=http://localhost:8080 \
+            --build-arg VITE_API_SCOPE=api://11111111-1111-1111-1111-111111111111/access_as_user \
+            --build-arg VITE_ENTRA_API_SCOPE=api://11111111-1111-1111-1111-111111111111/access_as_user \
+            --build-arg VITE_API_BASE_URL=/api \
+            frontend
+
+      - name: List built images
+        run: docker image ls --filter "reference=rad-*:ci"
+
+  a11y:
+    name: Accessibility audit (placeholder)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs:
+      - backend
+      - frontend
+      - docker
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ------------------------------------------------------------------
+      # PLACEHOLDER - WCAG 2.2 AA audit (Playwright + @axe-core/playwright)
+      #
+      # Later stories replace this step with:
+      #   * starting the stack (docker compose up) or the built images
+      #   * running frontend/e2e Playwright a11y tests with axe (WCAG 2.2 AA)
+      #     and viewport checks from 1280x720 to 1920x1080
+      #   * blueprint/route tests (blueprint-404 per model, explicit routes only)
+      # This job runs only after backend, frontend and docker all succeed.
+      # ------------------------------------------------------------------
+      - name: Placeholder - Playwright/axe WCAG 2.2 AA audit (to be implemented)
+        run: |
+          echo "Accessibility stage placeholder."
+          echo "The Playwright + @axe-core/playwright WCAG 2.2 AA audit and the"
+          echo "blueprint/route tests will be added here by later stories."
