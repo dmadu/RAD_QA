@@ -1,20 +1,7 @@
-/**
- * 401 Unauthorized response with the standard error body.
- * Never includes token or header values.
- */
-interface ResponseContext {
-  res: {
-    status: (code: number) => { json: (body: unknown) => unknown };
-  };
-}
+import { ERROR_CODES } from '../lib/errors';
+import { sendError, type ResponseContext } from '../lib/error-responses';
 
-function unauthorized(this: ResponseContext, message?: string): unknown {
-  return this.res.status(401).json({
-    error: {
-      code: 'UNAUTHENTICATED',
-      message: message || 'Authentication required.'
-    }
-  });
-}
-
-export = unauthorized;
+export = function unauthorized(this: ResponseContext, message?: unknown): unknown {
+  const text = typeof message === 'string' && message ? message : 'Authentication required.';
+  return sendError(this.res, 401, ERROR_CODES.UNAUTHENTICATED, text);
+};
