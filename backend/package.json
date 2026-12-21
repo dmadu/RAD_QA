@@ -2,34 +2,35 @@
   "name": "rad-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "RAD Sails.js TypeScript JSON API",
   "main": "dist/app.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/app.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "mocha"
+  },
   "engines": {
     "node": ">=20"
   },
-  "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
-    "start": "node dist/app.js",
-    "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "NODE_ENV=test mocha"
-  },
   "dependencies": {
+    "@azure/msal-node": "^2.16.2",
+    "jose": "^5.9.6",
     "sails": "^1.5.11",
     "sails-hook-orm": "^4.0.3",
     "sails-postgresql": "^5.0.1"
   },
   "devDependencies": {
-    "@eslint/js": "^9.9.0",
-    "@types/mocha": "^10.0.7",
-    "@types/node": "^20.14.0",
+    "@eslint/js": "^9.14.0",
+    "@types/mocha": "^10.0.9",
+    "@types/node": "^20.17.6",
     "@types/supertest": "^6.0.2",
-    "eslint": "^9.9.0",
-    "mocha": "^10.7.0",
+    "eslint": "^9.14.0",
+    "mocha": "^10.8.2",
     "prettier": "^3.3.3",
     "supertest": "^7.0.0",
     "ts-node": "^10.9.2",
-    "typescript": "^5.5.4",
-    "typescript-eslint": "^8.1.0"
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.14.0"
   }
 }

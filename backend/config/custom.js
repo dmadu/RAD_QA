@@ -1,17 +1,22 @@
+// @ts-check
 /**
- * Custom configuration.
- * The ONLY place that reads process.env. Use sails.config.custom.* elsewhere.
+ * Custom config. Values come only from environment variables.
  */
-
-const nodeEnv = process.env.NODE_ENV || 'development';
+const tenantId = process.env.ENTRA_TENANT_ID || '';
+const apiClientId = process.env.ENTRA_API_CLIENT_ID || '';
 
 module.exports.custom = {
-  /** Current runtime environment name. */
-  nodeEnv: nodeEnv,
-
-  /** True when running the mocha suite (NODE_ENV=test). */
-  isTest: nodeEnv === 'test',
-
-  /** PostgreSQL connection URL. Never log it. */
-  databaseUrl: process.env.DATABASE_URL || 'postgres://localhost:5432/rad',
+  entra: {
+    tenantId,
+    apiClientId,
+    // Server-side only. Never logged, returned or sent to the frontend.
+    apiClientSecret: process.env.ENTRA_API_CLIENT_SECRET || '',
+    authority: `https://login.microsoftonline.com/${tenantId}`,
+    issuer: `https://login.microsoftonline.com/${tenantId}/v2.0`,
+    audience: apiClientId ? [apiClientId, `api://${apiClientId}`] : [],
+    jwksUri: `https://login.microsoftonline.com/${tenantId}/discovery/v2.0/keys`,
+    requiredScope: 'access_as_user',
+    // Tests inject a local jose key set here.
+    jwks: undefined,
+  },
 };

@@ -1,57 +1,78 @@
-/**
- * Test support (not a spec): holds the Sails instance lifted by
- * test/lifecycle.test.ts and exposes narrow, strictly typed accessors so
- * specs never touch untyped globals.
- */
-import type { RequestListener } from 'node:http';
+import sailsLib from 'sails';
+import type { Express } from 'express';
+import {
+  getTestJwks,
+  TEST_API_CLIENT_ID,
+  TEST_AUDIENCE,
+  TEST_ISSUER,
+  TEST_TENANT_ID
+} from './entra-jwt';
 
-export type WaterlineRecord = Record<string, unknown>;
-
-export interface WaterlineCreateQuery {
-  fetch(): Promise<WaterlineRecord>;
+interface TestReq {
+  identity?: { oid: string; name: string; email: string };
+}
+interface TestRes {
+  json: (body: unknown) => unknown;
 }
 
-export interface WaterlineModel {
-  create(values: Record<string, unknown>): WaterlineCreateQuery;
-  findOne(criteria: Record<string, unknown>): Promise<WaterlineRecord | undefined>;
-  destroyOne(criteria: Record<string, unknown>): Promise<WaterlineRecord | undefined>;
+interface SailsLike {
+  lift: (config: Record<string, unknown>, cb: (err?: Error) => void) => void;
+  lower: (cb: (err?: Error) => void) => void;
+  registerAction: (action: (req: TestReq, res: TestRes) => unknown, identity: string) => void;
+  hooks: { http: { app: Express } };
 }
 
-export type SailsCallback = (err?: Error | null) => void;
+const app = sailsLib as unknown as SailsLike;
 
-export interface SailsTestApp {
-  lift(config: Record<string, unknown>, cb: SailsCallback): void;
-  lower(cb: SailsCallback): void;
-  hooks: { http: { app: RequestListener } };
-  models: Record<string, WaterlineModel | undefined>;
-  config: Record<string, unknown>;
-}
+/** Test-only protected action; registered only during the test lift. */
+export const TEST_PROTECTED_ROUTE = '/api/test/protected';
 
-let current: SailsTestApp | undefined;
-
-export function setSailsApp(app: SailsTestApp | undefined): void {
-  current = app;
-}
-
-export function getSailsApp(): SailsTestApp {
-  if (!current) {
-    throw new Error('Sails has not been lifted. Is test/lifecycle.test.ts loaded first?');
+const testRoutesHook = (): { initialize: (cb: () => void) => void } => ({
+  initialize(cb: () => void): void {
+    app.registerAction((req: TestReq, res: TestRes) => res.json({ identity: req.identity }), 'test/protected');
+    cb();
   }
-  return current;
+});
+
+export async function liftTestApp(): Promise<void> {
+  const jwks = await getTestJwks();
+  await new Promise<void>((resolve, reject) => {
+    app.lift(
+      {
+        environment: 'test',
+        port: Number(process.env.TEST_PORT || 1338),
+        log: { level: 'warn' },
+        hooks: { 'test-routes': testRoutesHook },
+        datastores: {
+          default: {
+            adapter: 'sails-postgresql',
+            url: process.env.TEST_DATABASE_URL || process.env.DATABASE_URL
+          }
+        },
+        models: { migrate: 'drop' },
+        routes: { [`GET ${TEST_PROTECTED_ROUTE}`]: { action: 'test/protected' } },
+        custom: {
+          entra: {
+            tenantId: TEST_TENANT_ID,
+            apiClientId: TEST_API_CLIENT_ID,
+            issuer: TEST_ISSUER,
+            audience: TEST_AUDIENCE,
+            requiredScope: 'access_as_user',
+            jwks
+          }
+        }
+      },
+      (err?: Error) => (err ? reject(err) : resolve())
+    );
+  });
 }
 
-export function getHttpApp(): RequestListener {
-  return getSailsApp().hooks.http.app;
+export async function lowerTestApp(): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    app.lower((err?: Error) => (err ? reject(err) : resolve()));
+  });
 }
 
-export function getModel(identity: string): WaterlineModel {
-  const model = getSailsApp().models[identity];
-  if (!model) {
-    throw new Error(`Waterline model "${identity}" is not registered`);
-  }
-  return model;
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+export function getHttpApp(): Express {
+  return app.hooks.http.app;
 }

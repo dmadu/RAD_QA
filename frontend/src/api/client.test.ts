@@ -1,60 +1,72 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiClient, createApiClient, joinUrl } from './client';
+import { ApiError, apiGet, apiSend, setTokenProvider, setUnauthorizedHandler } from './client';
 
-type FetchMock = ReturnType<typeof vi.fn<(input: string, init: RequestInit) => Promise<Response>>>;
+vi.mock('../config', () => ({
+  config: { apiBaseUrl: '/api', entra: { clientId: 'c', tenantId: 't', apiScope: 's', redirectUri: 'http://localhost' } },
+}));
 
 function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-function lastCall(fetchMock: FetchMock): { url: string; init: RequestInit } {
-  const call = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
-  if (!call) {
-    throw new Error('fetch was not called');
-  }
-  return { url: call[0], init: call[1] };
-}
-
-function headersOf(init: RequestInit): Record<string, string> {
-  return (init.headers ?? {}) as Record<string, string>;
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
 describe('api client', () => {
-  let fetchMock: FetchMock;
+  const fetchMock = vi.fn<typeof fetch>();
 
   beforeEach(() => {
-    fetchMock = vi.fn<(input: string, init: RequestInit) => Promise<Response>>();
+    fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
+    setTokenProvider(null);
+    setUnauthorizedHandler(null);
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  describe('URL building', () => {
-    it('joins base and path with exactly one slash', () => {
-      expect(joinUrl('/api', 'health')).toBe('/api/health');
-      expect(joinUrl('/api/', '/health')).toBe('/api/health');
-      expect(joinUrl('/api//', '//health')).toBe('/api/health');
-      expect(joinUrl('/api', '/news/1')).toBe('/api/news/1');
-      expect(joinUrl('https://example.org/api/', 'tools')).toBe('https://example.org/api/tools');
-      expect(joinUrl('', 'health')).toBe('/health');
-    });
+  it('GETs JSON from the base path', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ status: 'ok' }));
+    await expect(apiGet('/health')).resolves.toEqual({ status: 'ok' });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/health');
+  });
 
-    it('requests the URL built from the configured base', async () => {
-      fetchMock.mockResolvedValue(jsonResponse({ status: 'ok' }));
-      const client = createApiClient({ baseUrl: '/api/' });
+  it('sends JSON bodies', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ id: 1 }, 201));
+    await apiSend('POST', '/tools', { name: 'x' });
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.body).toBe(JSON.stringify({ name: 'x' }));
+    expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json');
+  });
 
-      await client.get('/health');
+  it('parses the error body', async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ error: { code: 'NOT_FOUND', message: 'Missing' } }, 404));
+    const err = await apiGet('/news/9').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 404, code: 'NOT_FOUND', message: 'Missing' });
+  });
 
-      expect(lastCall(fetchMock).url).toBe('/api/health');
-    });
+  it('handles non-JSON errors', async () => {
+    fetchMock.mockResolvedValue(new Response('oops', { status: 500 }));
+    await expect(apiGet('/x')).rejects.toMatchObject({ status: 500, code: 'SERVER_ERROR' });
+  });
 
-    it('default client uses the default /api base', async () => {
-      fetchMock.mockResolvedValue(jsonResponse({ status: 'ok' }));
+  it('attaches the bearer token from the provider', async () => {
+    setTokenProvider(() => Promise.resolve('tok'));
+    fetchMock.mockResolvedValue(jsonResponse({}));
+    await apiGet('/me');
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get('Authorization')).toBe('Bearer tok');
+  });
 
-      await apiClient.get('health');
+  it('does not send when the token provider rejects', async () => {
+    setTokenProvider(() => Promise.reject(new Error('no account')));
+    await expect(apiGet('/me')).rejects.toThrow('no account');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
+  it('invokes the unauthorized handler on 401', async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    fetchMock.mockResolvedValue(jsonResponse({ error: { code: 'UNAUTHENTICATED', message: 'Invalid' } }, 401));
+    await expect(apiGet('/me')).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+});
