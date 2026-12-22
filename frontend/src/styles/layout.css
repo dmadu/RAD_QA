@@ -1,0 +1,65 @@
+/*
+ * Layout tokens and global layout rules for 1280px-1920px widths.
+ * These tokens extend the design tokens in tokens.css. Modules must use the
+ * variables and never hard-code layout widths or gutters.
+ */
+:root {
+  --layout-max-width: 80rem;
+  --layout-gutter: clamp(1rem, 2.5vw, 3rem);
+  --layout-gap: clamp(0.75rem, 1.5vw, 1.5rem);
+  --layout-block-padding: clamp(0.75rem, 1.25vw, 1.25rem);
+  --layout-border-tolerance: 1px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+img,
+video,
+canvas,
+picture {
+  max-width: 100%;
+  height: auto;
+}
+
+svg {
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+li,
+a,
+dt,
+dd,
+th,
+td,
+label,
+figcaption,
+blockquote {
+  overflow-wrap: anywhere;
+}
+
+pre,
+code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+table {
+  max-width: 100%;
+}
