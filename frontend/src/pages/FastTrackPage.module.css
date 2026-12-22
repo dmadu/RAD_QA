@@ -1,0 +1,21 @@
+.page {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.start {
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  font: inherit;
+  cursor: pointer;
+}
+
+.start:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}

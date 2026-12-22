@@ -1,43 +1,19 @@
-.root {
+.container {
   position: fixed;
   right: var(--space-4);
   bottom: var(--space-4);
-  z-index: var(--z-chat, var(--z-overlay));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--space-2);
-  pointer-events: none;
-}
-
-.root > * {
-  pointer-events: auto;
-}
-
-.toggle {
-  min-width: 48px;
-  min-height: 48px;
-  padding: var(--space-2) var(--space-4);
-  border: none;
-  border-radius: var(--radius-full);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.toggle:focus-visible,
-.closeButton:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset, 2px);
+  z-index: var(--z-chat);
 }
 
 .window {
-  display: flex;
-  flex-direction: column;
   width: min(400px, calc(100vw - 2 * var(--space-4)));
   height: min(560px, calc(100vh - 120px));
+  display: flex;
+  flex-direction: column;
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border);
@@ -45,53 +21,24 @@
   overflow: hidden;
 }
 
-.window[hidden] {
-  display: none;
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.toggle {
+  min-width: 44px;
+  min-height: 44px;
   padding: var(--space-2) var(--space-3);
   background: var(--color-primary);
   color: var(--color-on-primary);
-}
-
-.title {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.closeButton {
-  min-width: 24px;
-  min-height: 24px;
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-on-primary);
+  border: 1px solid var(--color-primary);
   border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-on-primary);
   font: inherit;
   cursor: pointer;
 }
 
-.body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+.toggle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
-.webchat {
-  flex: 1;
-  min-height: 0;
-}
-
-.status,
-.error {
-  margin: var(--space-3);
-}
-
-.error {
-  color: var(--color-error);
+.message {
+  margin: 0;
+  padding: var(--space-3);
 }

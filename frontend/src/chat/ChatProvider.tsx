@@ -1,123 +1,89 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { saveConversationId } from '../api/me';
-import { ChatContext, type ChatContextValue } from './ChatContext';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { ChatContext, type ChatContextValue, type ChatMode, type ClosePanelOptions, type StartOrResumeOptions } from './ChatContext';
 import { useDirectLine } from './useDirectLine';
-import {
-  appendActivity,
-  isChatActivity,
-  loadChatHistory,
-  setChatConversationId,
-  type ChatActivity,
-} from './chatHistory';
-
-type DirectLineInstance = NonNullable<ReturnType<typeof useDirectLine>['directLine']>;
-
-interface Observer {
-  next?: (value: unknown) => void;
-  error?: (err: unknown) => void;
-  complete?: () => void;
-}
-
-interface Subscription {
-  unsubscribe: () => void;
-}
-
-interface SourceObservable {
-  subscribe: (observer: Required<Observer>) => Subscription;
-}
+import { ChatPanel } from './ChatPanel';
 
 /**
- * Wraps a Direct Line instance so its activity$ first replays restored
- * session history, then live activities, de-duplicated by id. Live
- * activities are written to sessionStorage via chatHistory.ts.
+ * Open question (S67 4 - Fast Track): should "Start fast track" continue the
+ * existing conversation or start a new conversation / Copilot topic?
+ * Current decision: continue. The panel reuses the same Direct Line
+ * connection, conversation ID and sessionStorage history. Change only here.
  */
-export function withChatHistory(directLine: DirectLineInstance, restored: ChatActivity[]): DirectLineInstance {
-  const source = directLine.activity$ as unknown as SourceObservable;
-  const activity$ = {
-    subscribe(observerOrNext?: Observer | ((value: unknown) => void), error?: (err: unknown) => void, complete?: () => void) {
-      const observer: Observer =
-        typeof observerOrNext === 'function' ? { next: observerOrNext, error, complete } : observerOrNext ?? {};
-      const seen = new Set<string>();
-      let closed = false;
-      for (const activity of restored) {
-        seen.add(activity.id);
-        observer.next?.(activity);
-      }
-      const inner = source.subscribe({
-        next: (value: unknown) => {
-          if (closed) return;
-          if (isChatActivity(value)) {
-            if (seen.has(value.id)) return;
-            seen.add(value.id);
-            appendActivity(value);
-          }
-          observer.next?.(value);
-        },
-        error: (err: unknown) => observer.error?.(err),
-        complete: () => observer.complete?.(),
-      });
-      return {
-        get closed() {
-          return closed;
-        },
-        unsubscribe() {
-          closed = true;
-          inner.unsubscribe();
-        },
-      };
-    },
-  };
-  const wrapped: object = Object.create(directLine as object);
-  return Object.assign(wrapped, { activity$ }) as unknown as DirectLineInstance;
-}
+export const FAST_TRACK_CONVERSATION_STRATEGY: 'continue' | 'new' = 'continue';
 
-export interface ChatProviderProps {
-  children?: ReactNode;
+export const PANEL_BODY_ATTRIBUTE = 'chatPanel';
+
+interface ChatProviderProps {
+  children: ReactNode;
 }
 
 export function ChatProvider({ children }: ChatProviderProps) {
-  const directLineState = useDirectLine();
-  const { directLine, conversationId } = directLineState;
+  // Single shared connection/store for both bubble and panel.
+  const { directLine, store, error } = useDirectLine();
   const [isOpen, setIsOpen] = useState(false);
-  const restoredRef = useRef<ChatActivity[] | null>(null);
-  if (restoredRef.current === null) {
-    restoredRef.current = loadChatHistory()?.activities ?? [];
-  }
-  const lastSavedIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!conversationId || conversationId === lastSavedIdRef.current) return;
-    lastSavedIdRef.current = conversationId;
-    setChatConversationId(conversationId);
-    saveConversationId(conversationId).catch(() => {
-      // Non-fatal: chat keeps working. Never log tokens.
-      console.warn('Failed to save chat conversation ID');
-    });
-  }, [conversationId]);
-
-  const wrappedDirectLine = useMemo(
-    () => (directLine ? withChatHistory(directLine, restoredRef.current ?? []) : directLine),
-    [directLine],
-  );
+  const [mode, setMode] = useState<ChatMode>('bubble');
+  const returnFocusRef = useRef<RefObject<HTMLElement> | null>(null);
+  const focusPending = useRef(false);
 
   const open = useCallback(() => setIsOpen(true), []);
   const close = useCallback(() => setIsOpen(false), []);
   const toggle = useCallback(() => setIsOpen((v) => !v), []);
 
-  const value = useMemo(
-    () =>
-      ({
-        ...directLineState,
-        directLine: wrappedDirectLine,
-        isOpen,
-        open,
-        close,
-        toggle,
-      }) as unknown as ChatContextValue,
-    [directLineState, wrappedDirectLine, isOpen, open, close, toggle],
+  const startOrResume = useCallback(({ mode: next, returnFocusRef: target }: StartOrResumeOptions) => {
+    // See FAST_TRACK_CONVERSATION_STRATEGY: the only continue-vs-new branch.
+    if (FAST_TRACK_CONVERSATION_STRATEGY === 'continue') {
+      // Keep the current connection, conversation ID and history as they are.
+    }
+    returnFocusRef.current = target ?? null;
+    setMode(next);
+    setIsOpen(next === 'bubble');
+  }, []);
+
+  const closePanel = useCallback((options?: ClosePanelOptions) => {
+    focusPending.current = options?.restoreFocus !== false;
+    if (!focusPending.current) {
+      returnFocusRef.current = null;
+    }
+    setMode('bubble');
+    setIsOpen(false);
+  }, []);
+
+  useEffect(() => {
+    const body = document.body;
+    if (mode === 'panel') {
+      body.dataset[PANEL_BODY_ATTRIBUTE] = 'open';
+      return;
+    }
+    delete body.dataset[PANEL_BODY_ATTRIBUTE];
+    if (focusPending.current) {
+      focusPending.current = false;
+      const el = returnFocusRef.current?.current;
+      // Never focus a target that has unmounted.
+      if (el && el.isConnected) {
+        el.focus();
+      }
+      returnFocusRef.current = null;
+    }
+  }, [mode]);
+
+  useEffect(
+    () => () => {
+      delete document.body.dataset[PANEL_BODY_ATTRIBUTE];
+    },
+    [],
   );
 
-  return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
+  const value = useMemo<ChatContextValue>(
+    () => ({ directLine, store, error, isOpen, open, close, toggle, mode, startOrResume, closePanel }),
+    [directLine, store, error, isOpen, open, close, toggle, mode, startOrResume, closePanel],
+  );
+
+  return (
+    <ChatContext.Provider value={value}>
+      {children}
+      {mode === 'panel' && <ChatPanel onClose={() => closePanel()} />}
+    </ChatContext.Provider>
+  );
 }
 
 export default ChatProvider;

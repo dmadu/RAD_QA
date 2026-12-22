@@ -4,7 +4,9 @@ import { ChatContext, type ChatContextValue } from './ChatContext';
 export function useChat(): ChatContextValue {
   const ctx = useContext(ChatContext);
   if (!ctx) {
-    throw new Error('useChat must be used within a ChatProvider');
+    throw new Error('useChat must be used inside ChatProvider');
   }
   return ctx;
 }
+
+export default useChat;

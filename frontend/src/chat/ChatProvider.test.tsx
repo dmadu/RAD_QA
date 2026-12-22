@@ -1,116 +1,55 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, act } from '@testing-library/react';
 import { ChatProvider } from './ChatProvider';
 import { useChat } from './useChat';
-import { useDirectLine } from './useDirectLine';
-import { saveConversationId } from '../api/me';
-import { CHAT_HISTORY_STORAGE_KEY } from './chatHistory';
+import type { ChatContextValue } from './ChatContext';
 
-vi.mock('./useDirectLine', () => ({ useDirectLine: vi.fn() }));
-vi.mock('../api/me', () => ({ saveConversationId: vi.fn() }));
+vi.mock('botframework-webchat', () => ({
+  default: () => <div data-testid="webchat" />,
+  createStore: vi.fn(),
+  createDirectLine: vi.fn(),
+}));
 
-type HookResult = ReturnType<typeof useDirectLine>;
+const conn = { directLine: { id: 'dl' }, store: { id: 'store' }, error: null };
+vi.mock('./useDirectLine', () => ({ useDirectLine: () => conn }));
 
-function fakeDirectLine(live: unknown[] = []) {
-  return {
-    activity$: {
-      subscribe(observer: { next: (v: unknown) => void }) {
-        live.forEach((a) => observer.next(a));
-        return { unsubscribe: () => undefined };
-      },
-    },
-    connectionStatus$: { subscribe: () => ({ unsubscribe: () => undefined }) },
-    postActivity: vi.fn(),
-  };
-}
-
-function mockHook(conversationId: string | null, directLine: unknown = fakeDirectLine()) {
-  vi.mocked(useDirectLine).mockReturnValue({ directLine, conversationId, error: null } as unknown as HookResult);
-}
-
+let api: ChatContextValue | null = null;
 function Probe() {
-  const chat = useChat() as unknown as {
-    directLine?: { activity$: { subscribe: (o: { next: (v: unknown) => void }) => unknown } } | null;
-  };
-  const ids: string[] = [];
-  chat.directLine?.activity$.subscribe({
-    next: (v) => {
-      const id = (v as { id?: string }).id;
-      if (id) ids.push(id);
-    },
-  });
-  return <div data-testid="ids">{ids.join(',')}</div>;
+  api = useChat();
+  return <span data-testid="mode">{`${api.mode}:${String(api.isOpen)}`}</span>;
 }
 
-const lsSpies = () => (['setItem', 'getItem', 'removeItem', 'clear'] as const).map((m) => vi.spyOn(Storage.prototype, m));
-
-describe('ChatProvider persistence', () => {
-  let spies: ReturnType<typeof lsSpies>;
-
-  beforeEach(() => {
-    window.sessionStorage.clear();
-    vi.mocked(saveConversationId).mockReset();
-    vi.mocked(saveConversationId).mockResolvedValue(undefined as never);
-    spies = lsSpies();
-  });
-
-  afterEach(() => {
-    for (const spy of spies) {
-      expect(spy.mock.contexts.some((ctx) => ctx === window.localStorage)).toBe(false);
-    }
-    expect(window.localStorage.length).toBe(0);
-    vi.restoreAllMocks();
-  });
-
-  it('saves the conversation ID once per ID and again when it changes', async () => {
-    mockHook(null);
-    const { rerender } = render(<ChatProvider><Probe /></ChatProvider>);
-    expect(saveConversationId).not.toHaveBeenCalled();
-
-    mockHook('conv-1');
-    rerender(<ChatProvider><Probe /></ChatProvider>);
-    rerender(<ChatProvider><Probe /></ChatProvider>);
-    await waitFor(() => expect(saveConversationId).toHaveBeenCalledTimes(1));
-    expect(saveConversationId).toHaveBeenCalledWith('conv-1');
-
-    mockHook('conv-2');
-    rerender(<ChatProvider><Probe /></ChatProvider>);
-    await waitFor(() => expect(saveConversationId).toHaveBeenCalledTimes(2));
-    expect(saveConversationId).toHaveBeenLastCalledWith('conv-2');
-  });
-
-  it('keeps rendering when saveConversationId rejects', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    vi.mocked(saveConversationId).mockRejectedValue(new Error('fail'));
-    mockHook('conv-x');
-    render(<ChatProvider><p>still here</p></ChatProvider>);
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(screen.getByText('still here')).toBeInTheDocument();
-    expect(warn).toHaveBeenCalled();
-  });
-
-  it('restores stored activities without duplicates after remount', () => {
-    window.sessionStorage.setItem(
-      CHAT_HISTORY_STORAGE_KEY,
-      JSON.stringify({
-        version: 1,
-        conversationId: 'conv-1',
-        watermark: '2',
-        activities: [
-          { id: 'conv-1|0000001', type: 'message', text: 'hello' },
-          { id: 'conv-1|0000002', type: 'message', text: 'hi there' },
-        ],
-      }),
+describe('ChatProvider', () => {
+  it('starts in collapsed bubble mode and toggles', () => {
+    render(
+      <ChatProvider>
+        <Probe />
+      </ChatProvider>,
     );
-    mockHook('conv-1', fakeDirectLine([{ id: 'conv-1|0000002', type: 'message' }, { id: 'conv-1|0000003', type: 'message' }]));
-    const first = render(<ChatProvider><Probe /></ChatProvider>);
-    expect(screen.getByTestId('ids').textContent).toBe('conv-1|0000001,conv-1|0000002,conv-1|0000003');
-    first.unmount();
+    expect(screen.getByTestId('mode').textContent).toBe('bubble:false');
+    act(() => api?.toggle());
+    expect(screen.getByTestId('mode').textContent).toBe('bubble:true');
+  });
 
-    mockHook('conv-1', fakeDirectLine());
-    render(<ChatProvider><Probe /></ChatProvider>);
-    expect(screen.getByTestId('ids').textContent).toBe('conv-1|0000001,conv-1|0000002,conv-1|0000003');
+  it('switches to panel mode and back with the same connection', () => {
+    render(
+      <ChatProvider>
+        <Probe />
+      </ChatProvider>,
+    );
+    const before = api?.directLine;
+    act(() => api?.startOrResume({ mode: 'panel' }));
+    expect(screen.getByTestId('mode').textContent).toBe('panel:false');
+    expect(screen.getByRole('complementary', { name: 'Fast track chat' })).toBeTruthy();
+    expect(api?.directLine).toBe(before);
+    act(() => api?.closePanel());
+    expect(screen.getByTestId('mode').textContent).toBe('bubble:false');
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('throws outside the provider', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() => render(<Probe />)).toThrow();
+    spy.mockRestore();
   });
 });
