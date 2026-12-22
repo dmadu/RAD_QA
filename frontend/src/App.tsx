@@ -1,18 +1,13 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
-import { RequireAuth } from './auth/RequireAuth';
-import { DashboardPage } from './pages/DashboardPage';
-import { HomePage } from './pages/HomePage';
+import { BrowserRouter } from 'react-router-dom';
+import { AppAuthProvider } from './auth/AppAuthProvider';
+import { AppRoutes } from './AppRoutes';
 
-export function App(): JSX.Element {
+export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route element={<RequireAuth />}>
-        <Route path="/dashboard" element={<DashboardPage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <AppAuthProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AppAuthProvider>
   );
 }
-
-export default App;

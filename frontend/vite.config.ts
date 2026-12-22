@@ -1,29 +1,25 @@
+/// <reference types="vitest" />
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
 
-// Dev-only proxy: forwards /api to the Sails backend so the SPA keeps the
-// same-origin model used by nginx in production (no CORS required).
-const BACKEND_DEV_URL = 'http://localhost:1337';
-
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 5173,
-    proxy: {
-      '/api': {
-        target: BACKEND_DEV_URL,
-        changeOrigin: true,
-      },
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const e2eMock = env.VITE_E2E_AUTH_MOCK === 'true' ? 'true' : 'false';
+  return {
+    plugins: [react()],
+    // Static literal so Rollup can dead-code-eliminate the e2e auth mock.
+    define: {
+      'import.meta.env.VITE_E2E_AUTH_MOCK': JSON.stringify(e2eMock),
     },
-  },
-  build: {
-    outDir: 'dist',
-    sourcemap: false,
-  },
-  test: {
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
-    restoreMocks: true,
-  },
+    server: {
+      proxy: { '/api': 'http://localhost:1337' },
+    },
+    test: {
+      environment: 'jsdom',
+      globals: true,
+      setupFiles: ['./src/setupTests.ts'],
+      include: ['src/**/*.{test,spec}.{ts,tsx}'],
+      exclude: ['node_modules/**', 'dist/**', 'dist-e2e/**', 'e2e/**'],
+    },
+  };
 });

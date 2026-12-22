@@ -1,0 +1,59 @@
+/*
+ * Breadcrumb styles. Values come from src/styles/tokens.css; fallbacks are
+ * only a safety net and match the token defaults.
+ */
+
+.breadcrumb {
+  padding-block: var(--space-2, 0.5rem);
+  font-size: var(--font-size-sm, 0.875rem);
+  color: var(--color-text, #1a1a1a);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1, 0.25rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1, 0.25rem);
+}
+
+.separator {
+  color: var(--color-text-muted, #595959);
+  user-select: none;
+}
+
+.link {
+  color: var(--color-link, #0f4beb);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  border-radius: var(--radius-sm, 2px);
+}
+
+.link:hover {
+  color: var(--color-link-hover, #0a36a8);
+}
+
+/* Visible focus indicator: >= 3:1 non-text contrast against the background. */
+.link:focus-visible {
+  outline: var(--focus-outline-width, 3px) solid var(--color-focus, #0f4beb);
+  outline-offset: var(--focus-outline-offset, 2px);
+}
+
+.current {
+  color: var(--color-text, #1a1a1a);
+  font-weight: var(--font-weight-bold, 600);
+  text-decoration: none;
+}
+
+.current:hover {
+  color: var(--color-text, #1a1a1a);
+  text-decoration: underline;
+}

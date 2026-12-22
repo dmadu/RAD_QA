@@ -1,0 +1,103 @@
+@import '../../styles/layout.css';
+
+/* App shell: fluid between 1280px and 1920px, no fixed widths. */
+:global(#root) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-width: 0;
+}
+
+.layout,
+.shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 100vh;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Banner: the page header that is not scoped inside sectioning content. */
+:global(header:not(main header, article header, section header, aside header, nav header)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--layout-gap);
+  width: 100%;
+  min-width: 0;
+  padding-block: var(--layout-block-padding);
+  padding-inline: max(var(--layout-gutter), calc((100% - var(--layout-max-width)) / 2));
+}
+
+:global(header:not(main header, article header, section header, aside header, nav header)) > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Navigation lists wrap instead of overflowing. */
+:global(nav) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:global(nav) :where(ul, ol) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--layout-gap);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:global(nav) :where(li, a) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Breadcrumb outside main shares the content container. */
+:global(nav[aria-label='Breadcrumb' i]:not(main nav)) {
+  width: 100%;
+  max-width: var(--layout-max-width);
+  margin-inline: auto;
+  padding-inline: var(--layout-gutter);
+  padding-block: calc(var(--layout-block-padding) / 2);
+}
+
+:global(nav[aria-label='Breadcrumb' i]) ol,
+:global(nav[aria-label='Breadcrumb' i]) li,
+:global(nav[aria-label='Breadcrumb' i]) a {
+  flex-wrap: wrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Main: max-width content container with fluid gutters. */
+:global(main) {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: var(--layout-max-width);
+  min-width: 0;
+  margin-inline: auto;
+  padding-inline: var(--layout-gutter);
+  padding-block: var(--layout-block-padding);
+}
+
+/* Flex/grid children that hold text may shrink and wrap. */
+:global(main) :where(*) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Footer (contentinfo) if present. */
+:global(footer:not(main footer, article footer, section footer, aside footer, nav footer)) {
+  width: 100%;
+  min-width: 0;
+  padding-block: var(--layout-block-padding);
+  padding-inline: max(var(--layout-gutter), calc((100% - var(--layout-max-width)) / 2));
+}

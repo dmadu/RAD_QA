@@ -1,41 +1,153 @@
-:root {
-  /* Colours (WCAG 2.2 AA checked against --color-surface / --color-bg) */
-  --color-bg: #f4f5f7;
-  --color-surface: #ffffff;
-  --color-text: #1a1a1a; /* ~17:1 on white */
-  --color-text-muted: #4a4f57; /* ~8:1 on white */
-  --color-border: #767676; /* 4.5:1 on white, >3:1 UI boundary */
-  --color-primary: #0f4beb; /* white text ~6.6:1 */
-  --color-primary-hover: #0a36ad;
-  --color-primary-contrast: #ffffff;
-  --color-error-text: #8a1c1c; /* ~8:1 on error bg */
-  --color-error-bg: #fdecec;
-  --color-error-border: #b42318; /* >3:1 on white */
+/*
+ * Design tokens for RAD.
+ *
+ * WCAG 2.2 AA contrast audit. Every ratio below was calculated with the WCAG
+ * relative-luminance formula. The same pairs are asserted in
+ * src/styles/tokens.contrast.test.ts.
+ *
+ * Thresholds: normal text >= 4.5:1, large text >= 3:1,
+ * UI component boundaries and focus indicators >= 3:1 (SC 1.4.11).
+ *
+ * Text / background pairs
+ *   --color-text        #1a1a1a on --color-surface #ffffff     17.40:1  (normal text)
+ *   --color-text        #1a1a1a on --color-bg      #f5f5f5     15.96:1  (normal text)
+ *   --color-text-muted  #595959 on --color-surface #ffffff      7.00:1  (normal text)
+ *   --color-text-muted  #595959 on --color-bg      #f5f5f5      6.42:1  (normal text)
+ *   --color-link        #1d4ed8 on --color-surface #ffffff      6.70:1  (normal text)
+ *   --color-link        #1d4ed8 on --color-bg      #f5f5f5      6.15:1  (normal text)
+ *   --color-link-hover  #1e40af on --color-surface #ffffff      8.72:1  (normal text)
+ *   --color-on-primary  #ffffff on --color-primary #1d4ed8      6.70:1  (button text)
+ *   --color-on-primary  #ffffff on --color-primary-hover #1e40af 8.72:1 (button text)
+ *   --color-on-danger   #ffffff on --color-danger  #b91c1c      6.47:1  (button text)
+ *   --color-on-danger   #ffffff on --color-danger-hover #991b1b 8.31:1  (button text)
+ *   --color-error       #b91c1c on --color-surface #ffffff      6.47:1  (error text)
+ *   --color-error       #b91c1c on --color-error-bg #fef2f2     5.91:1  (error text)
+ *   --color-text        #1a1a1a on --color-error-bg #fef2f2    15.92:1  (error text)
+ *   --color-text-disabled #595959 on --color-disabled-bg #e5e5e5 5.56:1 (disabled; exempt, kept legible)
+ *
+ * UI component boundaries (>= 3:1)
+ *   --color-border-strong #767676 on --color-surface #ffffff   4.54:1  (inputs, checkboxes, secondary buttons)
+ *   --color-border-strong #767676 on --color-bg      #f5f5f5   4.17:1
+ *   --color-primary       #1d4ed8 on --color-surface #ffffff   6.70:1  (primary button boundary)
+ *   --color-danger        #b91c1c on --color-surface #ffffff   6.47:1  (danger button boundary)
+ *   --color-border        #d4d4d4  decorative separators only; never the sole boundary of a control
+ *
+ * Focus indicator (>= 3:1 against adjacent colours)
+ *   --color-focus #1d4ed8 on --color-surface #ffffff            6.70:1
+ *   --color-focus #1d4ed8 on --color-bg      #f5f5f5            6.15:1
+ *   --color-focus #1d4ed8 on --color-error-bg #fef2f2           6.17:1
+ *   The ring is drawn with --focus-ring-offset so a gap of the page
+ *   background always separates it from filled controls.
+ */
 
-  /* Focus ring: dark ring, >3:1 against white and light backgrounds */
-  --focus-ring-color: #1a1a1a;
+:root {
+  /* Colours */
+  --color-text: #1a1a1a;
+  --color-text-muted: #595959;
+  --color-text-disabled: #595959;
+  --color-bg: #f5f5f5;
+  --color-surface: #ffffff;
+  --color-border: #d4d4d4;
+  --color-border-strong: #767676;
+
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+  --color-on-primary: #ffffff;
+
+  --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
+  --color-on-danger: #ffffff;
+
+  --color-link: #1d4ed8;
+  --color-link-hover: #1e40af;
+
+  --color-error: #b91c1c;
+  --color-error-bg: #fef2f2;
+
+  --color-disabled-bg: #e5e5e5;
+
+  --color-backdrop: rgba(0, 0, 0, 0.55);
+
+  /* Focus */
+  --color-focus: #1d4ed8;
   --focus-ring-width: 3px;
-  --focus-ring-offset: 3px;
+  --focus-ring-offset: 2px;
+  --focus-ring: var(--focus-ring-width) solid var(--color-focus);
+
+  /* Legacy aliases kept for existing modules */
+  --color-accent: var(--color-primary);
+  --color-background: var(--color-bg);
+
+  /* Typography */
+  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+  --font-weight-normal: 400;
+  --font-weight-bold: 600;
+  --line-height: 1.5;
 
   /* Spacing */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
 
-  /* Radius */
-  --radius-sm: 2px;
-  --radius-md: 4px;
+  /* Shape */
+  --radius: 4px;
   --radius-lg: 8px;
+  --shadow-dialog: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
 
-  /* Typography */
-  --font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-  --font-size-md: 1rem;
-  --font-size-2xl: 2rem;
+html {
+  font-family: var(--font-family);
+  font-size: 100%;
+  line-height: var(--line-height);
+  color: var(--color-text);
+  background: var(--color-bg);
 }
 
 body {
   margin: 0;
+}
+
+a {
+  color: var(--color-link);
+}
+
+a:hover {
+  color: var(--color-link-hover);
+}
+
+/* Baseline visible focus for every interactive element. Never remove
+   outlines without providing this replacement. */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Shared visually-hidden utility (screen-reader-only text). */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
