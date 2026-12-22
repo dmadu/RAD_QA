@@ -1,35 +1,44 @@
 // @ts-check
 /**
- * Custom configuration (sails.config.custom).
+ * Custom configuration
+ * (sails.config.custom)
  *
- * All values come from environment variables. Secrets must never be logged,
- * returned in responses or exposed to the frontend.
+ * The ONLY place in the backend that reads process.env. Everything else reads
+ * sails.config.custom.*.
  */
 
-const tenantId = process.env.ENTRA_TENANT_ID || '';
-const apiClientId = process.env.ENTRA_API_CLIENT_ID || '';
+/**
+ * @param {string} name
+ * @param {string} [fallback]
+ * @returns {string}
+ */
+function readString(name, fallback = '') {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') {
+    return fallback;
+  }
+  return raw.trim();
+}
 
-module.exports.custom = {
-  entra: {
-    tenantId,
-    apiClientId,
-    clientSecret: process.env.ENTRA_API_CLIENT_SECRET || '',
-    audience: process.env.ENTRA_API_AUDIENCE || (apiClientId ? `api://${apiClientId}` : ''),
-    issuer: tenantId ? `https://login.microsoftonline.com/${tenantId}/v2.0` : '',
-    jwksUri: tenantId ? `https://login.microsoftonline.com/${tenantId}/discovery/v2.0/keys` : '',
-    requiredScope: 'access_as_user',
-    // Tests inject a local jose key set here.
-    jwks: undefined,
-  },
+/**
+ * Parses a boolean env var. Returns undefined when not set.
+ * @param {string} name
+ * @returns {boolean | undefined}
+ */
+function readBoolean(name) {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') {
+    return undefined;
+  }
+  const value = raw.trim().toLowerCase();
+  if (value === 'true' || value === '1' || value === 'yes') {
+    return true;
+  }
+  if (value === 'false' || value === '0' || value === 'no') {
+    return false;
+  }
+  throw new Error(`${name} must be "true" or "false"`);
+}
 
-  graph: {
-    baseUrl: process.env.GRAPH_BASE_URL || 'https://graph.microsoft.com/v1.0',
-    scopes: ['https://graph.microsoft.com/User.Read'],
-  },
-
-  directLine: {
-    // Read only from backend env; never logged or returned.
-    secret: process.env.DIRECT_LINE_SECRET || '',
-    endpoint: (process.env.DIRECT_LINE_ENDPOINT || 'https://directline.botframework.com').replace(/\/+$/, ''),
-  },
-};
+const tenantId = readString('ENTRA_TENANT_ID');
+const apiClientId = readString('ENTRA_API_CLIENT_ID

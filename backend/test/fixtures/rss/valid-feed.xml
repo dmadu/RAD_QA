@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>UTS Test Feed</title>
+    <link>https://example.com/</link>
+    <description>Fixture feed for ingestion tests</description>
+    <item>
+      <title>  First item  </title>
+      <link>https://example.com/first</link>
+      <description><![CDATA[<p>First <b>description</b></p>]]></description>
+      <pubDate>Mon, 01 Jan 2024 10:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Second item</title>
+      <link>https://example.com/second</link>
+      <pubDate>Tue, 02 Jan 2024 11:30:00 GMT</pubDate>
+    </item>
+    <item>
+      <link>https://example.com/untitled</link>
+      <description>Item without a title</description>
+      <pubDate>Wed, 03 Jan 2024 09:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>No date item</title>
+      <link>https://example.com/no-date</link>
+      <description>Plain text body</description>
+    </item>
+  </channel>
+</rss>
